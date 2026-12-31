@@ -1,4 +1,4 @@
--- Ober Eats 0.6 | MIT License, see OberEats-LICENSE.txt and OberEats-CREDITS.md
+-- Ober Eats 0.6.1 | MIT License, see OberEats-LICENSE.txt and OberEats-CREDITS.md
 if type(vise.gameui)~="table" or type(vise.gameui.save_get)~="function" then
     vise.log("[OberEats] VISE 1.2.0 or newer is needed / Hace falta VISE 1.2.0 o una versión más nueva")
     return
@@ -1203,9 +1203,9 @@ delivery=require("OberEats_Delivery").start({
 local function trunkShortcuts()
     if not usingController or not input.pad_connected() then return "P","K" end
     local family=input.pad_type()
-    if family=="dualsense" or family=="dualshock" then return "R1 + ↓",tr"R1 + Cuadrado" end
-    if family=="nintendo" then return "R + ↓","R + Y" end
-    return "RB + ↓","RB + X"
+    if family=="dualsense" or family=="dualshock" then return tr"R1 + Abajo",tr"R1 + Cuadrado" end
+    if family=="nintendo" then return tr"R + Abajo","R + Y" end
+    return tr"RB + Abajo","RB + X"
 end
 
 local tickedAt=vise.time.clock()
@@ -1377,4 +1377,4 @@ vise.ui.on_menu(function()
     end)
     keepSettings()
 end)
-log("v0.6 cargada")
+log("v0.6.1 cargada")

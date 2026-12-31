@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+- Controller: the backpack key reads "RB + Down" instead of using an arrow, which some players saw as "?".
+- Not tested in the game yet.
+- Not fixed: on LMB 0.8.1 a player sees the bags in black. The cause is not known yet.
+
 ## 0.6
 
 The version after 0.51.0-beta.2. From here on the numbers are shorter: 0.6 is newer than 0.51.
