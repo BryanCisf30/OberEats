@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 BryanCisf30
+Copyright (c) 2026 BryanCisf (https://github.com/BryanCisf30)
 Portions Copyright (c) 2026 Patasnijak (Fish Basket)
 Portions Copyright (c) 2026 armaku (Ober Driver)
 Portions Copyright (c) 2026 letilav0 (VISE)
@@ -24,6 +24,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------
+Credit: if you take code from Ober Eats, the condition above means keeping the
+notice "Copyright (c) 2026 BryanCisf" and this license with it. Please also name
+"Ober Eats by BryanCisf" with a link where you publish your work.
+
 Not everything in this package is MIT. See CREDITS.md for the details:
 - scripts/lib/OberEats_OD_drops_1..6 and _all.luau: Ober Driver's drop point list,
   (c) 2026 armaku, CC BY 4.0.

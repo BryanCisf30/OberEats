@@ -70,7 +70,11 @@ function M.start(h)
     local function mayDeliver()return parcel=="last" or (parcel=="packed" and h.carrying()) end
     local function owned()return not h.owns or h.owns() end
     local page,offset="home",0
-    local damage,lastCar,lastHealth,lastSpeed,sampleAt=0,nil,nil,0,0
+    local damage=0
+    -- One table: a function has room for 200 locals and this one is near it.
+    -- Food spoiled beyond RUINED is lost, little by little or at once. PATIENCE: how long a customer waits after the time.
+    local duty={crash=require("OberEats_Crash").new(),label=require("OberEats_Fines").LABEL,tier=require("OberEats_Fines").tier,SLIGHT=require("OberEats_Fines").SLIGHT,fines=require("OberEats_Fines").new(h),
+        RUINED=require("OberEats_Fines").LIMIT,PATIENCE=300,age=0,limit=600,acceptedAt=nil,lateAt=nil,loseAt=0,fined=0}
     local goodbye,reply,speaker=0,"",""
     local manners=require("OberEats_Voice")
     local voice=manners.new(h.call,h.log,h.coords)
@@ -87,7 +91,7 @@ function M.start(h)
     end
     local function deduction()
         local late=math.clamp((age-allowance())/300,0,1)
-        return math.min(math.floor(fare/2),math.floor(fare*(late*.30+damage*.003)+.5))
+        return math.min(math.floor(fare*.7),math.floor(fare*(late*.30+damage*.005)+.5))
     end
     local function record()
         ledger.count+=1
@@ -411,7 +415,10 @@ function M.start(h)
         order,age,paid,tip="idle",0,0,0
         debounce,page,offset=0,"home",0
         seeking,fresh=false,false
-        damage,lastCar,lastHealth,goodbye=0,nil,nil,0
+        damage,goodbye=0,0
+        duty.crash.reset()
+        duty.age,duty.limit,duty.acceptedAt,duty.lateAt,duty.loseAt,duty.fined,duty.notice=0,600,nil,nil,0,0,nil
+        duty.fines.load(id)
         hunt,missingBag,missingSince,bagWarned,sameCustomer=nil,nil,nil,false,nil
         told=2
         demand.reset()
@@ -465,7 +472,7 @@ function M.start(h)
     local function contents()
         if order~="cargo" or loose() then return tr"Mochila vacía · Sin pedido guardado" end
         if errand then return string.format(tr"%s · Envase %d%% · %s",tr(meal),100-damage,address(DROP)) end
-        return string.format("%s · %d%% · %s",tr(meal),heat(),address(DROP))
+        return string.format(tr"%s · Calor %d%% · Estado %d%% · %s",tr(meal),heat(),100-damage,address(DROP))
     end
     local function credit(amount)
         for _,account in {0x545AA73A,0x96F2DE61} do
@@ -489,7 +496,7 @@ function M.start(h)
     local function countGoals()
         local today=demand.now(seconds)
         goals.watch(today)
-        local list=goals.delivered({hour=today.hour or 12,rush=today.known and today.level==3,errand=errand~=nil,
+        local list=goals.delivered({hour=today.hour or 12,rush=today.known and today.level==3,errand=errand~=nil and errand~="cold",
             damage=damage,quick=age<=allowance()/2,tip=tip,paid=paid})
         if #list==0 then return end
         for _,g in list do ledger.total+=g.bonus end
@@ -511,21 +518,25 @@ function M.start(h)
         h.notify(text)
         return false
     end
-    local TITLE={food="Pedido nuevo",pharmacy="Pedido de farmacia",market="Pedido del súper"}
+    local TITLE={food="Pedido nuevo",pharmacy="Pedido de farmacia",market="Pedido del súper",cold="Pedido nuevo"}
     local lately={}
+    -- The local and the customer both lie within this many metres of the player. The next one is tried only where the
+    -- one before has no order: nearly every inhabited place is served by the first, and all of them by the fourth.
+    local RINGS={1200,2000,3000,4500,6500}
     -- Lists the locals nearby. Their destinations are drawn one per tick, well within VISE's budget.
-    local function search()
+    local function search(step)
+        local reach=RINGS[step]
         origin=player and h.coords(player)
         offers,index={},1
-        if not origin then hunt={turns={},at=0} return end
+        if not origin then hunt={turns={},at=0,step=#RINGS} return end
         local today=demand.now(seconds)
         local food,few,shops={}, {}, {}
         for _,known in places.picks do
             local approach=distance(origin,known.pick)
-            if approach<=1500 and (declined[known.pick.x.."/"..known.pick.y] or 0)<=seconds then
+            if approach<=reach and (declined[known.pick.x.."/"..known.pick.y] or 0)<=seconds then
                 local n={known=known,near=approach}
                 if known.store or known.pharmacy then table.insert(shops,n)
-                elseif approach<=1000 then
+                else
                     n.weight=market.appetite(known,today.period)/(1+approach/700)
                     table.insert(if market.appetite(known,today.period)>=.5 then food else few,n)
                 end
@@ -556,16 +567,16 @@ function M.start(h)
         end
         local function used(spot)return taken[spot]==true end
         local function add(n)
-            local id,route=places.route(n.known,used,market.pick(n.known,today.period))
+            local id,route=places.route(n.known,used,market.pick(n.known,today.period),origin,reach)
             if not id then return end
             if route.drop.spot then taken[route.drop.spot]=true end
             local trip=distance(route.pick,route.drop)
             -- Like a fare of Ober Driver: a base and the way, longer by road than as the crow flies.
-            local price=12+trip*.019+n.near*.003+(if route.errand then market.ERRAND else 0)
+            local price=12+trip*.019+n.near*.003+(if route.errand and route.errand~="cold" then market.ERRAND else 0)
             if today.level==3 then price*=market.SURGE end
-            offers[#offers+1]={id=id,near=n.near,total=n.near+trip,price=math.floor(price+.5),errand=route.errand,rush=today.why}
+            offers[#offers+1]={id=id,reach=reach,near=n.near,total=n.near+trip,price=math.floor(price+.5),errand=route.errand,rush=today.why}
         end
-        hunt={turns=turns,at=0,add=add}
+        hunt={turns=turns,at=0,add=add,step=step}
     end
     -- Orders need the bag: on the back, in the hand, or in the trunk of a car close by.
     local NO_BAG={off="Pedidos en pausa · Activa la mochila en el menú de VISE",
@@ -588,7 +599,7 @@ function M.start(h)
             if order=="idle" and (seeking or fresh) then
                 bagWarned=true
                 h.log("Búsqueda en pausa: mochila "..missingBag)
-                h.notify(NO_BAG[missingBag])
+                h.notify(tr(NO_BAG[missingBag]))
             elseif (order=="pickup" or order=="cargo") and away>40 then
                 bagWarned=true
                 h.log("Pedido en curso sin la mochila: "..missingBag)
@@ -651,14 +662,19 @@ function M.start(h)
             h.log("Demanda para la búsqueda: "..market.LABEL[told])
         end
         if seconds<findAt then return end
-        if not hunt then search();return end
+        if not hunt then search(1);return end
         hunt.at+=1
         if hunt.turns[hunt.at] then
             hunt.add(hunt.turns[hunt.at])
             return
         end
+        local step=hunt.step
         hunt=nil
-        if #offers==0 then findAt=seconds+8;return end
+        if #offers==0 then
+            if step<#RINGS then search(step+1) else findAt=seconds+8 end
+            return
+        end
+        h.log(string.format("Perímetro del pedido: %d m",RINGS[step]))
         -- Not always the same kind of place first, but an errand is the news.
         if not offers[1].errand then
             local first=math.random(#offers)
@@ -668,7 +684,10 @@ function M.start(h)
         shown,askAt=0,seconds+.4
         local o=offers[1]
         local pick=routes[o.id].pick
-        announce(string.format(tr"%s · %s · $%d · a %d m",tr(TITLE[o.errand or "food"]),pick.name,o.price,math.floor(o.near+.5)))
+        -- With the app on screen the order shows there, and the notice would lie over the phone.
+        if not app.visible then
+            announce(string.format(tr"%s · %s · $%d · a %d m",tr(TITLE[o.errand or "food"]),pick.name,o.price,math.floor(o.near+.5)))
+        end
         chime()
         h.log(TITLE[o.errand or "food"]..": "..pick.name.." · "..#offers.." disponibles")
         if app.visible and page=="home" then
@@ -681,7 +700,10 @@ function M.start(h)
         if onMission then h.notify(tr"No disponible durante una misión");app.visible=false;return end
         local offer=offers[index]
         local here=player and h.coords(player)
-        if not here or distance(here,routes[offer.id].pick)>1700 then
+        -- Accepted from where it was offered, give or take what one drives meanwhile.
+        local route=routes[offer.id]
+        local most=offer.reach+600
+        if not here or not route or distance(here,route.pick)>most or distance(here,route.drop)>most then
             h.notify(tr"Te alejaste del local. Buscando otro pedido")
             seek(4);page="home";rows();return
         end
@@ -698,7 +720,9 @@ function M.start(h)
             table.insert(lately,1,DROP.spot)
             if #lately>20 then table.remove(lately) end
         end
-        damage,lastCar,lastHealth=0,nil,nil
+        damage=0
+        duty.crash.reset()
+        duty.age,duty.limit,duty.acceptedAt,duty.lateAt,duty.fined=0,300+math.ceil(offer.near*.25),seconds,nil,0
         parcel="packed"
         order,age,paid,tip="pickup",0,0,0
         later("go",6)
@@ -733,6 +757,31 @@ function M.start(h)
         waitingClear()
         clearPrompt();clearContact();map()
         return true
+    end
+    -- Charges the fine and shows it on the mod's own card. food: what is left of the food, in percent.
+    function duty.penalize(why,worth,title,detail,food)
+        local amount,owed=duty.fines.charge(why,worth)
+        duty.fined+=amount
+        duty.notice={title=title,detail=detail,food=food,amount=amount,why=tr(duty.label[why]),
+            debt=if owed>0 then tr"Se descontará de tus próximos pagos" else nil,lost=why~="slight" and why~="medium" and why~="grave",left=8}
+        h.log("Tarjeta: "..title.." · "..detail.." · -$"..amount)
+        return amount
+    end
+    -- What giving the order up now is fined as. Nothing in the first minute, while the food is still at the local.
+    function duty.cancelFault()
+        if order=="cargo" then return "cancel" end
+        return if duty.acceptedAt and seconds-duty.acceptedAt<60 then nil else "early"
+    end
+    -- The order is over without a delivery, through the courier's own fault.
+    function duty.lose(why,detail,level)
+        if seconds<duty.loseAt then return end
+        duty.loseAt=seconds+5
+        local worth,food=fare,if order~="cargo" then nil elseif why=="ruined" and level=="severe" then 0 else 100-damage
+        if not closeOrder() then return end
+        h.log("Pedido perdido: "..why)
+        duty.penalize(why,worth,tr"Entrega perdida",detail,food)
+        if h.autoNext() then seek(math.random(10,16)) end
+        if app.visible then page="home";offset=0;rows() end
     end
     phoneOpen=function()
         local phone=vise.gameui.phone
@@ -838,7 +887,7 @@ function M.start(h)
             if not save() then parcel="packed";h.notify(tr"No se pudo guardar el cambio");return end
             h.log("Pedido fuera de la mochila para entregarlo")
             -- Some have a word for the bag itself, if it got here in one piece.
-            if damage<30 and greeted and contactNearby(player) and not voice.busy() then voice.customer(contact,"bag") end
+            if damage<=duty.SLIGHT and greeted and contactNearby(player) and not voice.busy() then voice.customer(contact,"bag") end
             hint=""
             debounce=seconds+.4
             clearPrompt()
@@ -860,7 +909,14 @@ function M.start(h)
             nextAt=if h.autoNext() then seconds+8 else nil
             record()
             if not save() then h.log("Cobro acreditado con sello previo, recibo pendiente de guardar") end
+            if damage<=duty.SLIGHT and age<=allowance() then duty.fines.good() end
+            duty.fines.collect()
             countGoals()
+            -- Damaged food can be handed over, but it is fined by how bad it is.
+            local fault=duty.tier(damage)
+            if fault then
+                duty.penalize(fault,fare,tr"Entrega con daños",if errand then tr"El pedido llegó dañado" else tr"La comida llegó dañada",100-damage)
+            end
             handedOff=contactNearby(player)
             if h.handover then h.handover(if handedOff then contact else nil) end
             walkTarget=if DROP.home or DROP.business then DROP else nil
@@ -874,8 +930,8 @@ function M.start(h)
                 h.log("Entrega sin contacto, respuesta por mensaje")
             end
             goodbye=seconds+5
-            grateful=damage<30 and age<=allowance()
-            kind=if damage>=30 then "damage" elseif not grateful then "late" elseif pharmacy then "pharmacy" elseif tip>=fare*.3 then "tip" else "thanks"
+            grateful=damage<=duty.SLIGHT and age<=allowance()
+            kind=if damage>duty.SLIGHT then "damage" elseif not grateful then "late" elseif pharmacy then "pharmacy" elseif tip>=fare*.3 then "tip" else "thanks"
             if handedOff then reply=voice.words(kind) end
             spoken,quietAt=nil,nil
             if handedOff then
@@ -961,12 +1017,20 @@ function M.start(h)
                 action(tr"Mis ganancias",function()go("earnings")end)
                 action(tr"Metas del día",function()go("goals")end)
                 if #list<4 then action(tr"Cómo repartir",function()go("guide")end) end
-            elseif page=="earnings" or page=="guide" or page=="goals" then
+            elseif page=="earnings" then
+                action(tr"Volver",function()go("home")end)
+                action(tr"Ver multas",function()go("fines")end,"quiet")
+            elseif page=="fines" then
+                action(tr"Volver",function()go("earnings")end)
+            elseif page=="guide" or page=="goals" then
                 action(tr"Volver",function()go("home")end)
             elseif page=="cancel" then
                 action(tr"No, seguir con el pedido",function()go("order")end)
                 action(tr"Sí, cancelar pedido",function()
-                    if closeOrder() then h.notify(tr"Pedido cancelado, sin cobro") end
+                    local fault,worth=duty.cancelFault(),fare
+                    if closeOrder() then
+                        if fault then duty.penalize(fault,worth,tr"Pedido cancelado",tr"No cumpliste con la entrega") else h.notify(tr"Pedido cancelado, sin cobro") end
+                    end
                     go("home")
                 end,"danger")
             elseif order=="idle" then
@@ -1016,6 +1080,10 @@ function M.start(h)
             loss=if order=="done" then fare+tip-paid else deduction(),pharmacy=errand~=nil,errand=errand,today=demand.now(seconds),home=DROP.home,business=DROP.business,
             inTrunk=h.inTrunk(),here=location or origin,pick=if order=="pickup" then target() else PICK,
             drop=dropView(),recent={},goals=if page=="home" or page=="goals" then goals.view() else nil}
+        local fault=if page=="cancel" then duty.cancelFault() else nil
+        if order=="cargo" and not fault then fault=duty.tier(damage) end
+        view.fine=if fault then duty.fines.amount(fault,fare) elseif order=="done" then duty.fined else 0
+        if page=="earnings" or page=="fines" then view.fines=duty.fines.view();view.faults=duty.label end
         if fresh and page=="home" and offers[index] then
             local o=offers[index]
             view.pick,view.fare=routes[o.id].pick,o.price
@@ -1052,7 +1120,7 @@ function M.start(h)
         -- At the door the delivery itself is what to do next.
         if station and h.carrying() and target()==station and near(ped,station) then transferText=nil end
         if not press or seconds<debounce then return end
-        lastCar,lastHealth=nil,nil
+        duty.crash.reset()
         local old=parcel
         parcel=if loose() then "packed" else "last"
         if not save() then parcel=old;h.notify(tr"No se pudo guardar el cambio");return end
@@ -1322,29 +1390,53 @@ function M.start(h)
             interact(station,"tecla")
         end
         if order=="cargo" and ped then
-            if not loose() and seconds>=sampleAt then
-                sampleAt=seconds+.3
-                local v,hp,speed=h.transport()
-                if v and v==lastCar and type(hp)=="number" and lastHealth and lastSpeed>=4 then
-                    local loss=lastHealth-hp
-                    if loss>=12 and hp>=0 and damage<100 then
-                        damage=math.min(100,damage+math.clamp(math.floor(loss*.6),8,50))
-                        save()
-                        line.alert(tr"Pedido "..line.red(tr"golpeado")..tr": envase al "..(100-damage).." %",5)
+            -- In a scene or behind a black screen the game stops vehicles by itself: that is no crash, and no time runs.
+            local live=not onMission and h.call("CAMERA::IS_GAMEPLAY_CAM_RENDERING","->b")==true
+            if not live or h.call("CAMERA::IS_SCREEN_FADED_OUT","->b")==true then duty.crash.reset()
+            elseif not loose() then
+                local v,hp,velocity=h.transport()
+                local spoiled,level=duty.crash.step(seconds,v,hp,velocity,not v and h.fallen and h.fallen())
+                if spoiled>0 and damage<100 then
+                    damage=math.min(100,damage+spoiled)
+                    save()
+                    h.log(string.format("Choque %s: %d %% de daño, estado al %d %%",level,spoiled,100-damage))
+                    if level~="severe" and damage<=duty.RUINED then
+                        -- Nothing is charged yet: the fine comes with the delivery, by the damage of all the hits together.
+                        local fault=duty.tier(damage)
+                        duty.notice={title=tr(duty.label[level]),detail=if errand then tr"El pedido se dañó un poco" elseif level=="light" then tr"La comida se dañó un poco" else tr"La comida se dañó bastante",
+                            food=100-damage,amount=duty.fines.amount(fault,fare),why=tr(duty.label[fault]),pending=true,left=6}
                         later("hit",4)
                     end
                 end
-                lastCar,lastHealth,lastSpeed=v,hp,speed or 0
+                if level=="severe" or damage>duty.RUINED then
+                    duty.lose("ruined",if level=="severe" then tr"Golpe muy fuerte: el pedido quedó destruido" else tr"Demasiados golpes: el pedido quedó arruinado",level)
+                end
             end
             local previousAge=age
             local before=heat()
-            if not onMission and h.call("CAMERA::IS_GAMEPLAY_CAM_RENDERING","->b")==true then age+=math.min(dt,.25) end
+            if live and order=="cargo" then age+=math.min(dt,.25) end
             local now=heat()
             if previousAge<allowance() and age>=allowance() then line.alert(tr"Vas "..line.red(tr"tarde")..tr": sin propina y la tarifa empieza a bajar",7)
             elseif previousAge<allowance()-60 and age>=allowance()-60 then line.alert(tr"Queda "..line.red(tr"1 minuto")..tr" para entregar el pedido",7);later("rush",5)
             elseif not errand and before>=70 and now<70 then line.alert(tr"El pedido está "..line.red(tr"templado")..tr": la propina empieza a bajar",6)
             elseif not errand and before>=35 and now<35 then line.alert(tr"El pedido está "..line.red(tr"frío")..tr", aún puedes entregarlo",6);later("cold",5) end
-            if seconds-lastSave>=5 then lastSave=seconds;save() end
+            -- The customer gives up in the end, unless the courier is already at the door.
+            if order=="cargo" and age>=allowance()+duty.PATIENCE-60 then
+                if not duty.lateAt then
+                    duty.lateAt=age
+                    line.alert(tr"El cliente "..line.red(tr"cancelará")..tr" en 1 minuto si no entregas",7)
+                elseif age>=duty.lateAt+60 and not waitingSince and not onMission then
+                    duty.lose("undelivered",tr"El cliente canceló: no llegaste a tiempo")
+                end
+            end
+            if order=="cargo" and seconds-lastSave>=5 then lastSave=seconds;save() end
+        elseif order=="pickup" and ped then
+            local before=duty.age
+            if not onMission and h.call("CAMERA::IS_GAMEPLAY_CAM_RENDERING","->b")==true then duty.age+=math.min(dt,.25) end
+            if before<duty.limit-60 and duty.age>=duty.limit-60 then line.alert(tr"Te queda "..line.red(tr"1 minuto")..tr" para ir por el pedido",7)
+            elseif duty.age>=duty.limit and not (station and near(ped,station)) then
+                duty.lose("nopickup",tr"El local canceló: no llegaste a recogerlo")
+            end
         end
     end
     -- What there is to do now, in the words of a mission.
@@ -1422,6 +1514,10 @@ function M.start(h)
         if marker then pcall(ui.remove_blip,marker) end
         if appId then pcall(vise.gameui.phone.app_remove,appId) end
     end
-    return {tick=function(dt,ped)tick(dt,ped);guideLine(dt,ped);showSubtitle()end,parcelAction=parcelAction,transferHint=function()return transferText end,loose=loose,active=function()return target()~=nil or loose() end,caption=function()return if drawn then caption() else nil end,offer=function()return card end,receiving=receiving,stopOrders=stopOrders,contents=contents,hint=function()return hint end,isOpen=function()return app.visible end,unload=unload}
+    return {notice=function()return duty.notice end,tick=function(dt,ped)
+        -- Its time runs only while it can be seen.
+        local n=duty.notice
+        if n and not app.visible then n.left-=dt;if n.left<=0 then duty.notice=nil end end
+        tick(dt,ped);guideLine(dt,ped);showSubtitle()end,parcelAction=parcelAction,transferHint=function()return transferText end,loose=loose,active=function()return target()~=nil or loose() end,caption=function()return if drawn then caption() else nil end,offer=function()return card end,receiving=receiving,stopOrders=stopOrders,contents=contents,hint=function()return hint end,isOpen=function()return app.visible end,unload=unload}
 end
 return M

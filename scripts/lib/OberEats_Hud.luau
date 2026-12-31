@@ -6,6 +6,7 @@ local mint={.89,.97,.93}
 local muted={.30,.36,.40}
 local pale={.92,.95,.95}
 local orange={.86,.33,.03}
+local red={.80,.12,.12}
 local WIDTH=446
 local text_=require("OberEats_Text")
 local tr=text_.tr
@@ -74,7 +75,8 @@ function M.toast(line,top)
     if detail then text(x+66*k,y+37*k,detail,15*k,muted,0,0,room*k) end
     return y+(h+10)*k
 end
--- rows: {label, key, usable}. Returns the y below it.
+-- rows: {label, key, usable}. All of them read the same; what is missing for one is said in the status, in orange.
+-- Returns the y below it.
 function M.menu(subtitle,rows,status)
     local x,y,k=M.origin()
     local h=(if status then 116 else 88)+#rows*44
@@ -83,13 +85,15 @@ function M.menu(subtitle,rows,status)
     text(x+68*k,y+14*k,"Ober",22*k,ink,2)
     text(x+68*k+width("Ober ",22*k,2),y+14*k,"Eats",22*k,green,2)
     text(x+68*k,y+40*k,subtitle,15*k,muted,0)
+    local ready=false
     for i,row in rows do
         local at=y+(72+(i-1)*44)*k
-        rect(x+14*k,at,(WIDTH-28)*k,38*k,if row[3] then mint else pale,11*k)
-        local w=chip(x+(WIDTH-20)*k,at+6*k,row[2],k,row[3])
-        text(x+30*k,at+9*k,row[1],17*k,if row[3] then ink else muted,if row[3] then 2 else 0,0,(WIDTH-60)*k-w)
+        ready=ready or row[3]==true
+        rect(x+14*k,at,(WIDTH-28)*k,38*k,mint,11*k)
+        local w=chip(x+(WIDTH-20)*k,at+6*k,row[2],k,true)
+        text(x+30*k,at+9*k,row[1],17*k,ink,2,0,(WIDTH-60)*k-w)
     end
-    if status then text(x+30*k,y+(78+#rows*44)*k,status,15*k,muted,0,0,(WIDTH-60)*k) end
+    if status then text(x+30*k,y+(78+#rows*44)*k,status,15*k,if ready then ink else orange,1,0,(WIDTH-60)*k) end
     return y+(h+10)*k
 end
 -- "[A] One   [B] Two" as menu rows.
@@ -130,6 +134,30 @@ function M.offer(o,top)
     rect(x+20*k,y+198*k,(WIDTH-40)*k,6*k,pale,3*k)
     if o.left>.02 then rect(x+20*k,y+198*k,(WIDTH-40)*k*o.left,6*k,if o.left<.3 then orange else green,3*k) end
     return y+(h+10)*k
+end
+-- Bad news of an order, at the top in the middle: what happened, how the food is left and the fine.
+function M.alert(o)
+    local k,w=scale()
+    local wide=520
+    local height=112+(if o.food then 46 else 0)+(if o.debt then 26 else 0)
+    local x,y=(w-wide*k)/2,54*k
+    local tone=if o.lost then red else orange
+    card(x,y,wide*k,height*k,k)
+    rect(x+16*k,y+18*k,44*k,44*k,tone,22*k)
+    text(x+38*k,y+24*k,"!",26*k,white,2,1)
+    text(x+76*k,y+15*k,o.title,24*k,tone,2,0,(wide-96)*k)
+    text(x+76*k,y+45*k,o.detail,16*k,ink,0,0,(wide-96)*k)
+    local at=78
+    if o.food then
+        text(x+20*k,y+at*k,tr"Estado de la comida",15*k,muted,1)
+        text(x+(wide-20)*k,y+at*k,o.food.." %",15*k,ink,2,2)
+        rect(x+20*k,y+(at+24)*k,(wide-40)*k,8*k,pale,4*k)
+        if o.food>2 then rect(x+20*k,y+(at+24)*k,(wide-40)*k*o.food/100,8*k,if o.food<88 then red elseif o.food<95 then orange else green,4*k) end
+        at+=46
+    end
+    text(x+20*k,y+at*k,(if o.pending then tr"Multa al entregar: " else tr"Multa: ")..o.why,17*k,ink,2,0,(wide-130)*k)
+    text(x+(wide-20)*k,y+(at-3)*k,"-$"..o.amount,23*k,red,2,2)
+    if o.debt then text(x+20*k,y+(at+26)*k,o.debt,15*k,muted,0,0,(wide-40)*k) end
 end
 -- What someone says, low in the middle: "name · words".
 function M.speech(line)

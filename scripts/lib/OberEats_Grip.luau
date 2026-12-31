@@ -4,14 +4,17 @@
 -- written down anywhere. On Jason it measured as -Z of the bone, so that is tried first; if the hand does not close, it
 -- is measured on the ped itself: each finger is turned a little about each of its axes, and how far its tip goes towards
 -- the palm gives the axis to bend it about. How far to turn is not trusted either: the bend is read back and corrected
--- until the fingers are where a fist has them.
+-- until the fingers are where a hand that carries a light bag has them: a loose hook, a little more closed towards the
+-- little finger. The thumb stays as the game has it: its joints do not bend about the axis of the others.
 local M={}
 local KEY="oe48_grip"
 local TRY=math.rad(14)
 local HOLD=.09                   -- for a turn to reach the skeleton
-local WANT={math.rad(62),math.rad(92)} -- how bent the first two joints are in a fist
-local TIP,MOST=math.rad(48),{math.rad(105),math.rad(125)}
-local THUMB=math.rad(20)
+-- How bent the joints of each finger are, from the index to the little one: first, second and tip.
+local HOOK={{30,60,22},{34,65,25},{38,68,28},{42,70,30}}
+for _,f in HOOK do for j=1,3 do f[j]=math.rad(f[j]) end end
+local MOST={math.rad(70),math.rad(95)}
+local SLACK=math.rad(6)          -- what the hand moves by itself meanwhile
 local USUAL={{0,0,-1},{0,0,-1}}
 local CLOSE=.22
 local function sub(a,b)return {a[1]-b[1],a[2]-b[2],a[3]-b[3]} end
@@ -59,16 +62,14 @@ function M.new(h,ped)
     local stage,wait,tries,weight,bent,want=nil,0,0,0,nil,nil
     local seen,moved,origin={},{},nil
     local sent,since,look,closing,checked,off=false,0,0,0,false,false
-    local thumb=false
     if not pose or not pose.set_many or not pose.clear then off=true end
     if not off then
         wrist=h.index(ped,"SKEL_L_Hand",18905)
         for f=1,4 do
             local joints={}
             for j=0,2 do joints[j+1]=h.index(ped,"SKEL_L_Finger"..f..j) end
-            if #joints==3 then table.insert(fingers,{at=joints,name="skel_l_finger"..f}) end
+            if #joints==3 then table.insert(fingers,{at=joints,name="skel_l_finger"..f,want=HOOK[f]}) end
         end
-        thumb=h.index(ped,"SKEL_L_Finger01")~=nil and h.index(ped,"SKEL_L_Finger02")~=nil
         if not wrist or #fingers<3 then off=true;h.log("Agarre: sin huesos de los dedos") end
     end
     -- Axes of the hand: along the fingers and out of the palm. Of the left one.
@@ -96,11 +97,8 @@ function M.new(h,ped)
         end
         return out
     end
-    local function send(make,close)
+    local function send(make)
         local list={}
-        if thumb and close then
-            for j=1,2 do table.insert(list,{bone="skel_l_finger0"..j,rot=turn(close,THUMB*weight)}) end
-        end
         for i,f in fingers do
             for j=1,3 do
                 local rot=make(i,j)
@@ -173,8 +171,8 @@ function M.new(h,ped)
             origin=nil
             if not now then return end
             bent,want,checked,since,look,closing={},{},false,1,0,0
-            for i in fingers do
-                want[i]={math.clamp(WANT[1]-now[i][1],0,MOST[1]),math.clamp(WANT[2]-now[i][2],0,MOST[2]),TIP}
+            for i,f in fingers do
+                want[i]={math.clamp(f.want[1]-now[i][1],0,MOST[1]),math.clamp(f.want[2]-now[i][2],0,MOST[2]),f.want[3]}
                 bent[i]=table.clone(want[i])
             end
             moved=now
@@ -194,7 +192,7 @@ function M.new(h,ped)
         if moving or since>.4 then
             since=0
             local k=weight*weight*(3-2*weight)
-            if not send(function(i,j)return turn(axes[math.min(j,2)],bent[i][j]*k) end,axes[2]) then return end
+            if not send(function(i,j)return turn(axes[math.min(j,2)],bent[i][j]*k) end) then return end
         end
         if weight<1 or not on then look=0;return end
         look+=dt;closing+=dt
@@ -202,24 +200,25 @@ function M.new(h,ped)
         look=0
         local now=read()
         if not now then return end
-        for i in fingers do
+        for i,f in fingers do
             for j=1,2 do
-                local short=WANT[j]-now[i][j]
+                local short=f.want[j]-now[i][j]
                 if math.abs(short)>.07 then want[i][j]=math.clamp(want[i][j]+math.clamp(short*.5,-.16,.16),0,MOST[j]) end
             end
         end
         if checked or closing<1.4 then return end
         checked=true
         local got,asked,one,two={0,0},{0,0},0,0
-        for i in fingers do
+        for i,f in fingers do
             for j=1,2 do
                 got[j]+=now[i][j]-moved[i][j]
-                asked[j]+=math.max(WANT[j]-moved[i][j],0)
+                asked[j]+=math.max(f.want[j]-moved[i][j],0)
             end
             one+=now[i][1];two+=now[i][2]
         end
         local text=string.format("%.0f° de %.0f°, falanges a %.0f° y %.0f°",math.deg((got[1]+got[2])/#fingers),math.deg((asked[1]+asked[2])/#fingers),math.deg(one/#fingers),math.deg(two/#fingers))
-        if got[1]>=asked[1]*.45 and got[2]>=asked[2]*.45 then
+        local slack=SLACK*#fingers
+        if got[1]>=asked[1]*.45-slack and got[2]>=asked[2]*.45-slack then
             h.log("Mano cerrada: "..text)
             if not proven then
                 proven=true

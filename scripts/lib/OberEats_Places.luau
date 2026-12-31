@@ -3,10 +3,9 @@
 -- https://github.com/armaku-mods/OberDriver). Without it the fixed routes remain.
 local demand=require("OberEats_Demand")
 local tr=require("OberEats_Text").tr
+local shops=require("OberEats_Shops")
 local M={}
-local NEAREST,FARTHEST=300,2000
--- Workplaces by the list's kinds: hospital, police or fire station, office, hotel.
-local WORK={[1]=true,[2]=true,[3]=true,[8]=true}
+local NEAREST,FARTHEST=250,2000
 -- Shops of the routes' destinations that also hand out errands.
 local SHOPS={["247"]="24/7",["Alpha Convenience Store"]=true,["Emilio's Auto Center Food Store"]=true,["LTD Food Mart"]=true,
     ["RON Stop'N'Snack"]=true,["Redshaw's General Store"]=true,["Trotman's Supermarket"]=true,["Vetiver Minimarket"]=true,
@@ -41,6 +40,18 @@ function M.new(call,log,routes,separate)
             table.insert(picks,known)
         end
     end
+    for _,l in shops.locals do
+        local x,y,sells=l[2],l[3],l[5]
+        local place=ten(x).."_"..ten(y)
+        if not byPlace[place] and separate(x,y) then
+            local pharmacy=sells=="farmacia"
+            local store=sells=="tienda"
+            local known={place=place,pick={name=l[1],x=x,y=y,z=l[4]},store=store,pharmacy=pharmacy,fixed={},
+                meal=if pharmacy then "Medicamentos" elseif store then "Compra del súper" else sells}
+            byPlace[place]=known
+            table.insert(picks,known)
+        end
+    end
     self.picks=picks
     local out=buffer.create(256)
     local function words(label)
@@ -51,7 +62,8 @@ function M.new(call,log,routes,separate)
     -- The list's own rows: a door at street level, near the stop, that somebody can wait at.
     local function fits(row)
         local kind,label=row[1],row[10] or 0
-        if not ((kind==1 or kind==5) and label==0 or kind==0 and label~=0 and WORK[row[19] or 0]) then return false end
+        -- Houses, and every place with a name that is not a local of food itself.
+        if not ((kind==1 or kind==5) and label==0 or (kind==0 or kind==5) and label~=0 and not shops.skip[label]) then return false end
         return math.abs(row[4]-row[8])<=20 and (row[2]-row[6])^2+(row[3]-row[7])^2<=300^2
             and separate(row[6]/10,row[7]/10)
     end
@@ -63,7 +75,7 @@ function M.new(call,log,routes,separate)
         if meal then id..="_"..dish end
         if made[id] then return id,made[id] end
         local drop={x=d.door.x,y=d.door.y,z=d.door.z,area=if d.area~=0 then drops.area_label(d.area) else 0,spot=ten(d.x).."_"..ten(d.y),stop={x=d.x,y=d.y,z=d.z or d.door.z}}
-        if d.home then
+        if d.home and d.label==0 then
             drop.home=true
             drop.zone=words(drop.area)
             drop.name=tr"Casa en "..(drop.zone or "Leonida")
@@ -99,16 +111,29 @@ function M.new(call,log,routes,separate)
         if p.area and not p.zone then p.zone=words(p.area) end
         return p.zone or "Leonida"
     end
-    -- A destination for this local: `used(spot)` tells the ones to avoid, taken only if nothing else is left.
-    function self.route(known,used,dish)
+    -- A destination for this local, no farther than `reach` from `center`, where the player is: `used(spot)` tells the
+    -- ones to avoid, taken only if nothing else is left.
+    function self.route(known,used,dish,center,reach)
+        local from,most=known.pick,math.max(FARTHEST,reach)
         if drops then
-            local found,list=pcall(drops.sample,known.pick,NEAREST,FARTHEST,1,1,3,
-                function(d)return if used(ten(d.x).."_"..ten(d.y)) then 1e-6 else 1 end,false,fits)
+            local function suits(row)
+                local away=(row[2]/10-from.x)^2+(row[3]/10-from.y)^2
+                -- The door counts too: it can be a good way from where the car stops.
+                local door=(row[6]/10-center.x)^2+(row[7]/10-center.y)^2
+                return away>=NEAREST^2 and away<=most^2 and door<=reach^2 and fits(row)
+            end
+            local found,list=pcall(drops.sample,center,0,reach,1,2,1,
+                function(d)return if used(ten(d.x).."_"..ten(d.y)) then 1e-6 else 1 end,false,suits)
             if found and list[1] then return route(known,list[1],dish) end
             if not found then log("Lista de destinos: "..tostring(list));drops=nil end
         end
-        if #known.fixed==0 then return nil end
-        local id=known.fixed[math.random(#known.fixed)]
+        local inside={}
+        for _,id in known.fixed do
+            local d=routes[id].drop
+            if (d.x-center.x)^2+(d.y-center.y)^2<=reach^2 then table.insert(inside,id) end
+        end
+        if #inside==0 then return nil end
+        local id=inside[math.random(#inside)]
         return id,routes[id]
     end
     return self

@@ -1,4 +1,4 @@
--- Ober Eats 0.49 (beta) | MIT License, see OberEats-LICENSE.txt and OberEats-CREDITS.md
+-- Ober Eats 0.51 (beta) | MIT License, see OberEats-LICENSE.txt and OberEats-CREDITS.md
 if type(vise.gameui)~="table" or type(vise.gameui.save_get)~="function" then
     vise.log("[OberEats] VISE 1.2.0 or newer is needed / Hace falta VISE 1.2.0 o una versión más nueva")
     return
@@ -130,10 +130,14 @@ end
 local ui=require("game_ui")
 local styles={}
 local function greenBlip(opts,kind)
-    local name="ober_eats_"..kind
+    -- The bag's pin has the ranges of a safehouse, for the big map and not held at the edge of the minimap.
+    -- The order's keep those of the waypoint, always in sight.
+    local bag=kind=="bag"
+    local parent=if bag then vise.joaat("BLIP_STYLE_SAFEHOUSE") else 0x85C4987B
+    local name="ober_eats_"..kind..(if bag then "_map" else "")
     local rgb=if kind=="pickup" then 0x47E78B elseif kind=="bag" then 0x19BC75 else 0x12AB61
     if styles[name]==nil then
-        local ok,id=pcall(ui.map.style,name,{parent=0x85C4987B,sprite=0xDDFBA6AB,sprite_color=rgb,frame_color=rgb})
+        local ok,id=pcall(ui.map.style,name,{parent=parent,sprite=0xDDFBA6AB,sprite_color=rgb,frame_color=rgb})
         styles[name]=if ok and type(id)=="number" then id else false
         if not styles[name] then log("Estilo de pin verde no disponible: "..kind) end
     end
@@ -143,6 +147,7 @@ local function greenBlip(opts,kind)
         if id then return id end
         opts.style=nil
     end
+    if bag then opts.style=parent end
     opts.color=vise.joaat("COLOR_GREEN")
     return ui.blip(opts)
 end
@@ -1032,24 +1037,26 @@ end
 local function guardEntry(ped)
     if not enabled or not owned or not delivery then return end
     local loose,active=delivery.loose(),delivery.active()
-    -- Without an order the worn bag never gets in the way: it hides while driving.
-    if not active and state~="hand" then return end
+    -- On the back it only rides on two wheels, with an order or without.
+    local worn=state=="back" and pack and pack:is_worn()
+    if not active and state~="hand" and not worn then return end
     local v=native("PED::GET_VEHICLE_PED_IS_ENTERING","h->h",ped)
     if not valid(v) or onMission() then return end
     if native("PED::IS_PED_IN_ANY_VEHICLE","h,b,b,b->b",ped,false,false,false)==true then return end
     local why
     if loose then why=tr"Guarda el pedido en la mochila antes de subir"
     elseif twoWheels(v,native("VEHICLE::GET_VEHICLE_CLASS","h->i32",v)) then
-        if not active or (state=="back" and pack and pack:is_worn()) then return end
+        if not active or worn then return end
         why=tr"Ponte la mochila antes de subir"
+    elseif worn then why=tr"Con la mochila puesta, solo moto o bicicleta. Guárdala en el maletero para subir"
     else
         local seat=native("PED::GET_SEAT_PED_IS_TRYING_TO_ENTER","h->i32",ped)
         if type(seat)=="number" and seat>=0 then return end -- someone else drives
         if (state=="car" and car==v) or not hasTrunk(v) then return end
         local from=state
-        if moveToTrunk(v) then entry={v=v,from=from,at=clock}
-        elseif from=="hand" and pack and valid(pack.obj) then equip() end
-        return
+        if moveToTrunk(v) then entry={v=v,from=from,at=clock};return end
+        if from~="hand" then return end
+        why=tr"Este vehículo no tiene maletero. Deja la mochila en el suelo para subir"
     end
     -- Interrupt only the verified entry animation. Never eject a seated player.
     native("TASK::CLEAR_PED_TASKS_IMMEDIATELY","h,b,b->",ped,false,false)
@@ -1135,7 +1142,12 @@ delivery=require("OberEats_Delivery").start({
         if not previous then return nil end
         local vehicle=native("PED::GET_VEHICLE_PED_IS_USING","h,b->h",previous,false)
         if not valid(vehicle) or not (state=="car" and car==vehicle or state=="back" and not foot) then return nil end
-        return vehicle,native("VEHICLE::GET_VEHICLE_BODY_HEALTH","h->f32",vehicle),native("ENTITY::GET_ENTITY_SPEED","h->f32",vehicle)
+        -- Bone -1 is the vehicle as a whole.
+        local x,y,z=native("ENTITY::GET_ENTITY_VELOCITY","h,i32->v3",vehicle,-1)
+        return vehicle,native("VEHICLE::GET_VEHICLE_BODY_HEALTH","h->f32",vehicle),if type(x)=="number" and type(y)=="number" and type(z)=="number" then {x,y,z} else nil
+    end,
+    fallen=function()
+        return state=="back" and previous~=nil and native("PED::IS_PED_RAGDOLL","h->b",previous)==true
     end,
     owns=function()return owned end,
     register=function()
@@ -1180,6 +1192,23 @@ end
 
 local tickedAt=vise.time.clock()
 local languageAt=0
+-- Nothing is drawn until the player is really playing: scripts already run behind the loading screen, where nobody moves.
+local playing,moves,playedGen,distrust=false,0,nil,false
+local function watchPlay(ped)
+    local loading=not distrust and (native("DLC::GET_IS_LOADING_SCREEN_ACTIVE","->b")==true
+        or native("DLC::GET_IS_INITIAL_LOADING_SCREEN_ACTIVE","->b")==true or native("CAMERA::IS_SCREEN_FADED_OUT","->b")==true)
+    if playedGen~=gen or (loading and playing) then playedGen,playing,moves=gen,false,0 end
+    if playing then return end
+    local speed=native("ENTITY::GET_ENTITY_SPEED","h->f32",ped)
+    moves=if type(speed)=="number" and speed>.4 and speed<90 then moves+1 else 0
+    -- Moving for this long is no loading screen, whatever the game answers.
+    if loading and moves>=40 then distrust=true;log("La señal de carga no es fiable");loading=false end
+    if not loading and moves>=3 then
+        playing=true
+        if pack and state=="back" then hint=clock+6 end
+        log("Partida en marcha: avisos en pantalla")
+    end
+end
 local function tick(dt)
     clock+=dt
     tickedAt=vise.time.clock()
@@ -1201,6 +1230,7 @@ local function tick(dt)
     if poll then
         elapsed=0
         sync()
+        watchPlay(ped)
         local movement
         movement,foot=travel(ped)
         local riding=movement=="bicicleta" or movement=="moto" or movement=="dos ruedas"
@@ -1215,7 +1245,7 @@ local function tick(dt)
             local speed=native("ENTITY::GET_ENTITY_SPEED","h->f32",ped)
             if riding or (speed and speed<.12) then
                 pack=create(ped,riding)
-                if not pack then elapsed=-2 else hint=clock+6 end
+                if not pack then elapsed=-2 elseif playing then hint=clock+6 end
             end
         end
         if clock>=nextReattach and state=="back" and enabled and riding and want and pack and pack:is_worn() and valid(pack.obj) then
@@ -1277,11 +1307,13 @@ end
 
 vise.ui.on_hud(function()
     -- No tick comes in the pause menu or the map: what was on screen would stay over them.
-    if vise.time.clock()-tickedAt>.3 then return end
+    if vise.time.clock()-tickedAt>.3 or not playing then return end
     if delivery.isOpen() then return end
     if not enabled or overlay>clock then return end
     local caption=delivery.caption()
     if caption then hud.speech(caption) end
+    local bad=delivery.notice()
+    if bad then hud.alert(bad) end
     local note=if untilTime>clock then message else ""
     local offer=delivery.offer()
     if offer then
@@ -1327,4 +1359,4 @@ vise.ui.on_menu(function()
     end)
     keepSettings()
 end)
-log("v0.49 cargada")
+log("v0.51 cargada")

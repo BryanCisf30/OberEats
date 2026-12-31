@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.51.0-beta.1
+
+- 330 pickup points and over 1,000 destinations, with new kinds of food: seafood, Asian, pasta, ice cream, juice, fruit and drinks.
+- Orders are offered within 1,200 m of you, and farther only where there is nothing closer.
+- Crashes are told by the jolt, in three levels. Light ones spoil 2-5% of the food, hard ones 8-18%, and they add up. A severe one loses the order.
+- Food with up to 20% damage can be delivered, for a fine in three levels. Beyond that the order is lost.
+- Fines for damaged food, cancelling, not picking up and not delivering. What you cannot pay is taken from your next deliveries.
+- A card on screen for damaged food and fines, and a Fines page in the app.
+- With the backpack on you can only ride motorbikes and bicycles.
+- Nothing is drawn over the loading screen.
+- The backpack's pin only shows on the big map.
+- The new order notice no longer covers the phone when the app is open.
+
 ## 0.49.0-beta.1
 
 First public beta.

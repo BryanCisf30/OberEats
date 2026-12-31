@@ -20,11 +20,15 @@ local ORDER={breakfast=1,lunch=2,afternoon=3,dinner=4,night=5,dawn=6}
 local APPETITE={
     cafe={4,1.5,4,.6,.15,.1},bakery={4,1.2,3,.3,.1,.1},menu={1.5,4,1.5,4,1,.2},
     burger={.15,3,2,3,4,3},hotdog={.15,2,2,2,4,3},taco={.6,3,1.5,3.5,3.5,2},
+    seafood={.05,3,1,4,1.5,.1},asian={.05,3,1.2,4,2.5,.6},italian={.05,3,1,4,1.5,.1},
+    juice={3,2.5,3.5,1.2,.4,.1},icecream={.1,1.5,4,2.5,1.2,.1},produce={2.5,2,2,.8,.1,.05},drinks={.05,.4,1,2.5,3.5,2},
     pizza={.1,2.5,1.5,4,4,2.5},bbq={.05,3,1,4,1.5,.2},chicken={.1,3,1,3.5,2,.5},
 }
 local KIND={
     ["Café y sándwich"]="cafe",["Menú del día"]="menu",["Desayuno para llevar"]="bakery",
     ["Costillas a la parrilla"]="bbq",["Hamburguesa y papas"]="burger",["Perros calientes"]="hotdog",
+    ["Mariscos"]="seafood",["Comida asiática"]="asian",["Pasta italiana"]="italian",["Jugos y batidos"]="juice",
+    ["Helados"]="icecream",["Frutas frescas"]="produce",["Bebidas y hielo"]="drinks",
     ["Tacos mixtos"]="taco",["Pizza familiar"]="pizza",["Pollo asado"]="chicken",
 }
 -- Saved orders keep the number of their dish: add new ones only at the end.
@@ -52,6 +56,22 @@ local DISHES={
     {"store","any","Compra del súper","market"},{"store","afternoon","Frutas y verduras","market"},
     {"store","dinner","Hielo y bebidas","market"},{"store","night","Hielo y bebidas","market"},
     {"store","any","Comida para mascotas","market"},
+    {"seafood","any","Mariscos"},{"seafood","any","Camarones al ajillo"},{"seafood","lunch","Ceviche y arroz"},
+    {"seafood","dinner","Langosta con mantequilla"},{"seafood","any","Pescado frito y papas"},
+    {"asian","any","Comida asiática"},{"asian","any","Arroz frito con pollo"},{"asian","any","Fideos salteados"},
+    {"asian","dinner","Combo de sushi"},{"asian","lunch","Sopa de fideos"},
+    {"italian","any","Pasta italiana"},{"italian","dinner","Lasaña y ensalada"},{"italian","lunch","Espagueti a la boloñesa"},
+    {"juice","any","Jugos y batidos","cold"},{"juice","breakfast","Batido verde","cold"},{"juice","afternoon","Agua de coco y frutas","cold"},
+    {"icecream","any","Helados","cold"},{"icecream","any","Malteadas","cold"},{"icecream","afternoon","Copa de helado familiar","cold"},
+    {"icecream","any","Caja de postres","cold"},
+    {"produce","any","Frutas frescas","market"},{"produce","any","Frutas y verduras","market"},{"produce","afternoon","Maní y frutas","market"},
+    {"drinks","any","Bebidas y hielo","market"},{"drinks","dinner","Vino para la cena","market"},{"drinks","night","Cervezas y hielo","market"},
+    {"burger","any","Hamburguesa con tocino"},{"burger","any","Hamburguesa vegana y papas"},
+    {"hotdog","any","Perro caliente con todo"},{"taco","any","Tacos de pescado"},{"taco","dinner","Fajitas para compartir"},
+    {"pizza","any","Pizza de pepperoni"},{"pizza","dinner","Pizza y alitas"},
+    {"bbq","any","Costillas y macarrones"},{"chicken","any","Pollo frito y ensalada"},{"chicken","lunch","Wrap de pollo"},
+    {"menu","lunch","Ropa vieja con arroz"},{"menu","dinner","Filete con puré"},
+    {"cafe","breakfast","Capuchino y muffin"},{"bakery","any","Empanadas surtidas"},
 }
 -- Dish number n: its name, and "pharmacy" or "market" when it is an errand.
 function M.dish(n)
@@ -81,6 +101,7 @@ function M.appetite(known,period)
 end
 -- Words a customer would not say of this order at this hour.
 function M.unfit(period,errand)
+    if errand=="cold" then return {"hot","warm","cook","lunch","dinner"} end
     if errand=="pharmacy" then return {"food","hungry","starv","eat","lunch","dinner","hot","cold","cook","leftover","meal"} end
     if errand=="market" then return {"lunch","dinner","hot","cold","leftover"} end
     local words={}
@@ -97,7 +118,7 @@ function M.occasion(today,errand)
 end
 -- And what they say at the counter.
 function M.counter(today,errand)
-    if errand then return errand end
+    if errand and errand~="cold" then return errand end
     if not today.known then return "normal" end
     if today.level==3 then return "rush" end
     return if today.period=="night" or today.period=="dawn" then "night" else "normal"

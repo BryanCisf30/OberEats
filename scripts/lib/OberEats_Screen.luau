@@ -178,7 +178,7 @@ return function(ui,w,h,v)
         text(345,496,tr"Mochila térmica",46,ink,2,1)
         text(345,558,tr"$35 en efectivo · compra única",32,green,1,1)
         local y=wrap(345,628,if v.page=="confirm" then tr"Vas a pagar $35 en efectivo. Con ella puedes empezar a repartir." else tr"La necesitas para repartir y ganar dinero.",32,muted,0,1,560,44)
-        if v.page~="confirm" then wrap(345,y+16,tr"En moto la llevas puesta. En carro va sola al maletero.",32,muted,0,1,560,44) end
+        if v.page~="confirm" then wrap(345,y+16,tr"En moto la llevas puesta. En carro, guárdala en el maletero.",32,muted,0,1,560,44) end
         buttons();footer()
         return
     end
@@ -200,7 +200,7 @@ return function(ui,w,h,v)
             text(156,y+58,step[1],37,ink,2,0,470)
             wrap(156,y+112,step[2],31,muted,0,0,470,42)
         end
-        wrap(345,660,if v.sheet==1 then tr"Pagan más de 7 a 9, de 12 a 14 y de 19 a 22 h." else tr"Si te retrasas, se enfría o lo golpeas, ganas menos.",31,ink,1,1,560,42)
+        wrap(345,660,if v.sheet==1 then tr"Pagan más de 7 a 9, de 12 a 14 y de 19 a 22 h." else tr"Choques, retrasos y cancelaciones te cuestan dinero y multas.",31,ink,1,1,560,42)
         text(345,780,v.sheet..tr" de 2",31,green,2,1)
         buttons();footer(tr"< >  Página")
         return
@@ -211,6 +211,7 @@ return function(ui,w,h,v)
         box(40,112,610,196,green,30)
         text(76,156,tr"Total ganado",30,white,1)
         text(76,228,"$"..v.total,72,white,2,0,330)
+        if v.fines and v.fines.total>0 then text(614,156,tr"Multas $"..v.fines.total,31,cream,1,2,250) end
         text(614,204,v.count..(if v.count==1 then tr" entrega" else tr" entregas"),31,white,1,2,250)
         text(614,252,tr"Propinas $"..v.tips,31,lime,1,2,250)
         text(40,356,tr"Últimas entregas",36,ink,2)
@@ -230,6 +231,30 @@ return function(ui,w,h,v)
             text(70,y+138,parts,29,ink,1,0,550)
         end
         buttons();footer(if v.sheets>1 then tr"< >  Página" else nil)
+        return
+    end
+
+    if v.page=="fines" then
+        header(tr"Multas")
+        local f=v.fines
+        box(40,112,610,196,if f.count==0 then green else red,30)
+        text(76,156,tr"Total en multas",30,white,1)
+        text(76,228,"$"..f.total,72,white,2,0,330)
+        text(614,204,f.count..(if f.count==1 then tr" multa" else tr" multas"),31,white,1,2,250)
+        text(614,252,if f.debt>0 then tr"Debes $"..f.debt else tr"Al día",31,cream,1,2,250)
+        if #f.recent==0 then
+            text(345,470,tr"No tienes multas",36,ink,1,1)
+            text(345,522,tr"Sigue entregando completo y a tiempo.",30,muted,0,1)
+        end
+        for i,r in f.recent do
+            local y=332+(i-1)*98
+            box(40,y,610,84,pale,22)
+            text(70,y+42,tr(v.faults[r.why]),30,ink,1,0,430)
+            text(620,y+42,"-$"..r.amount,34,red,2,2,120)
+        end
+        if f.more>0 then text(345,752,tr"Por faltas seguidas: +"..f.more..tr" % en la próxima",29,orange,1,1,600) end
+        wrap(345,808,tr"Con más de 20 % de daño se pierde el pedido. Cada entrega buena borra una falta.",29,muted,0,1,580,40)
+        buttons();footer()
         return
     end
 
@@ -260,7 +285,8 @@ return function(ui,w,h,v)
         text(345,300,"?",110,orange,2,1)
         text(345,470,tr"¿Cancelar este pedido?",45,ink,2,1)
         text(345,534,tr(v.meal).." · $"..v.fare,33,muted,1,1)
-        wrap(345,610,tr"Perderás el pedido y no cobrarás nada. Tus ganancias anteriores no cambian.",32,muted,0,1,540,44)
+        local below=wrap(345,610,tr"Perderás el pedido y no cobrarás nada.",32,muted,0,1,540,44)
+        text(345,below+34,if v.fine>0 then tr"Multa por cancelar: $"..v.fine else tr"Aún puedes cancelar sin multa.",36,if v.fine>0 then red else green,2,1,560)
         buttons();footer()
         return
     end
@@ -354,7 +380,7 @@ return function(ui,w,h,v)
         rule(40,500,650,500,pale,3)
         rule(74,560,74,690,edge,5)
         stop(530,"1",orange,tr"Recoge en",v.pick.name,(if words.english() then "" else "a ")..km(near))
-        stop(656,"2",green,if v.home then tr"Entrega a domicilio" elseif v.business then tr"Entrega en una oficina" else tr"Entrega en",v.drop.name,"+ "..km(far))
+        stop(656,"2",green,if v.home then tr"Entrega a domicilio" elseif v.business then tr"Entrega en un negocio" else tr"Entrega en",v.drop.name,"+ "..km(far))
         text(345,800,tr"El plazo empieza al recoger el pedido.",29,muted,0,1)
         buttons();footer(if v.offers>1 then tr"< >  Otros" else nil)
         return
@@ -371,7 +397,7 @@ return function(ui,w,h,v)
             text(630,y,row[2],36,if i==3 and v.loss>0 then red else ink,2,2)
             if i<4 then rule(60,y+38,630,y+38,pale,3) end
         end
-        text(345,848,if v.damage>=30 then tr"La bolsa llegó golpeada." elseif v.age>v.limit then tr"Llegaste con retraso." elseif v.tip>0 then tr"¡Buen trabajo! El cliente dejó propina." else tr"Más rápido y caliente, más propinas.",29,muted,0,1)
+        text(345,848,if v.fine>0 then tr"Multa por daños: -$"..v.fine elseif v.damage>5 then tr"La bolsa llegó golpeada." elseif v.age>v.limit then tr"Llegaste con retraso." elseif v.tip>0 then tr"¡Buen trabajo! El cliente dejó propina." else tr"Más rápido y caliente, más propinas.",29,muted,0,1)
         buttons();footer()
         return
     end
@@ -421,15 +447,17 @@ return function(ui,w,h,v)
         bar(180,664,330,if late then 1 else left/v.limit,if late then red elseif left<v.limit*.25 then orange else green)
         local rows={}
         if not v.pharmacy then table.insert(rows,{tr"Calor",v.heat}) end
-        table.insert(rows,{tr"Envase",100-v.damage})
+        table.insert(rows,{if v.pharmacy then tr"Envase" else tr"Comida",100-v.damage})
         for i,row in rows do
             local y=672+i*54
-            local c=if row[2]>=70 then green elseif row[2]>=35 then orange else red
+            -- Food is lost below 80, so it turns red long before it would for the heat.
+            local food=row[2]==100-v.damage and i==#rows
+            local c=if food then (if v.damage<=5 then green elseif v.damage<=12 then orange else red) elseif row[2]>=70 then green elseif row[2]>=35 then orange else red
             text(40,y,row[1],31,muted,0)
-            text(650,y,row[2].."%",34,if row[2]>=35 then ink else red,2,2)
+            text(650,y,row[2].."%",34,if (if food then v.damage<=12 else row[2]>=35) then ink else red,2,2)
             bar(180,y-8,330,row[2]/100,c)
         end
-        text(40,844,tr"Cobras $"..(v.fare-v.loss)..(if v.loss>0 then tr"  (descuento $"..v.loss..")" else tr" más propina"),32,if v.loss>0 then red else ink,1,0,610)
+        text(40,844,tr"Cobras $"..(v.fare-v.loss)..(if v.fine>0 then tr" · Multa por daños: -$"..v.fine elseif v.loss>0 then tr"  (descuento $"..v.loss..")" else tr" más propina"),32,if v.loss>0 or v.fine>0 then red else ink,1,0,610)
     end
     buttons();footer()
 end
