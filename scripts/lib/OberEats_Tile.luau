@@ -1,10 +1,14 @@
 -- Ober Eats · Opening the app where VISE does not see it, as in Tequila Native: the phone can open another screen for a VISE tile, and VISE counts no launch.
--- What is left to see: the focus goes from our tile to nothing, with no move and no back press.
+-- What is left to see: the focus goes from our tile to nothing, right after an accept press. A press is needed: moving
+-- past the tile looks the same, and opening then would take the phone's keys away from the player.
+-- Where VISE has reported a launch (self.reported), nothing is guessed.
 -- new(say).tick(now, id, open, showing, letter) returns "atajo", "casilla" or nil.
 local M={}
 local MOVE={0x25,0x26,0x27,0x28,0x57,0x41,0x53,0x44,0x45}
 local BACK={0x08,0x52,0x1B,0x02}
 local ACCEPT={0x0D,0x10,0x01,0x20}
+-- Accept in every port. Shift and the mouse button also do other things.
+local SURE={[0x0D]=true,[0x20]=true}
 local function controls(names)
     local out={}
     for _,prefix in {"INPUT_GAME_MENU_","INPUT_CELLPHONE_","INPUT_FRONTEND_"} do
@@ -17,10 +21,20 @@ local GROUPS={
     {keys=BACK,pads={"B"},controls=controls({"CANCEL"})},
     {keys=ACCEPT,pads={"A"},controls=controls({"ACCEPT"})},
 }
+-- The left stick also moves the focus.
+local function stick(input)
+    if not input.pad_axis then return false end
+    for _,axis in {"LX","LY"} do
+        local ok,v=pcall(input.pad_axis,axis)
+        if ok and type(v)=="number" and math.abs(v)>.5 then return true end
+    end
+    return false
+end
 function M.new(say)
-    local self={accepted=false,cancelled=false,kind="none"}
+    local self={accepted=false,cancelled=false,kind="none",reported=false}
     local down={}
     local at={-1,-1,-1}
+    local sure=-1
     local pressed={}
     local lines,seen,was,lost,due,cleared=0,"",false,nil,nil,nil
     local function note(text)
@@ -54,15 +68,25 @@ function M.new(say)
         for i,group in GROUPS do
             local raw=false
             for _,vk in group.keys do
-                if pressed[vk]==now then raw=true end
+                if pressed[vk]==now then
+                    raw=true
+                    if SURE[vk] then sure=now end
+                end
             end
             for _,pad in group.pads do
-                if edge(pad,input.pad_is_down(pad)) then raw=true end
+                if edge(pad,input.pad_is_down(pad)) then
+                    raw=true
+                    if pad=="A" then sure=now end
+                end
             end
+            if i==1 and stick(input) then raw=true end
             local hit=raw
             for _,control in group.controls do
                 local ok,held=pcall(vise.native.call,"PAD::IS_CONTROL_PRESSED","i32,u32->b",0,control)
-                if edge("c"..control,ok and held==true) then hit=true end
+                if edge("c"..control,ok and held==true) then
+                    hit=true
+                    if i==3 then sure=now end
+                end
             end
             if hit then at[i]=now end
             if i==2 then self.cancelled=raw elseif i==3 then self.accepted=raw end
@@ -88,7 +112,7 @@ function M.new(say)
         end
         if ours then
             lost,cleared=nil,s.home_clear_generation
-            if at[3]==now then due=now+.35 end
+            if self.reported then due=nil elseif sure==now then due=now+.35 end
             if due and now>=due then
                 due=nil
                 note("aceptar sin aviso de VISE; se abre la app")
@@ -98,13 +122,13 @@ function M.new(say)
         end
         due=nil
         if kind~="none" or s.home_active==false or s.home_clear_generation~=cleared then lost=nil;return nil end
-        if before then lost=now end
+        if before and not self.reported then lost=now end
         if lost and now-lost>=.12 then
             local since=lost
             lost=nil
             local away=math.max(at[1],at[2])
-            if away>=since-.35 and away>at[3] then
-                note("se salió de la casilla, no se abre")
+            if at[3]<since-.6 or away>at[3] then
+                note("se salió de la casilla sin aceptar, no se abre")
                 return nil
             end
             note("la casilla se abrió sin aviso de VISE; se abre la app")

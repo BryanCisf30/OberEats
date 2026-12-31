@@ -1,4 +1,4 @@
--- Ober Eats 0.51 (beta) | MIT License, see OberEats-LICENSE.txt and OberEats-CREDITS.md
+-- Ober Eats 0.6 | MIT License, see OberEats-LICENSE.txt and OberEats-CREDITS.md
 if type(vise.gameui)~="table" or type(vise.gameui.save_get)~="function" then
     vise.log("[OberEats] VISE 1.2.0 or newer is needed / Hace falta VISE 1.2.0 o una versión más nueva")
     return
@@ -901,6 +901,8 @@ local function perform(ped,button)
     end
 end
 local padHold,padLatch,hint=0,false,0
+local WALK,STILL=2.6,.65
+local zAt=0
 local usingController=false
 local function buttons(ped,dt)
     local rb=input.pad_is_down("RB")
@@ -912,6 +914,11 @@ local function buttons(ped,dt)
     local free=state~="ground" and foot and want and enabled and not pending and not storing and (state=="car" or pack and valid(pack.obj)) and (state~="back" or pack:is_worn())
     if not chord then padLatch=false;padHold=0 end
     if release>clock and state~="car" and not menuBoot then suppress() end
+    if z then zAt=clock end
+    if z and state=="ground" and foot and want and enabled and not pending and overlay<=clock and not ui.is_menu_open()
+        and not (vise.gameui and vise.gameui.phone and vise.gameui.phone.is_open()) then
+        notify(tr"La mochila está en el suelo. Recógela primero")
+    end
     if not free or cancel or overlay>clock or (pad and panel>clock and not input.pad_connected()) then
         panel,help,padHold,autoTrunk=0,"",0,false
         if chord then padLatch=true end
@@ -938,8 +945,13 @@ local function buttons(ped,dt)
     if ui.is_menu_open() or (phone and phone.is_open and phone.is_open()) or
         native("CAMERA::IS_AIM_CAM_ACTIVE","->b") or native("PED::IS_PED_RAGDOLL","h->b",ped) or
         native("PED::IS_PED_SWIMMING","h->b",ped) or native("PED::IS_PED_SHOOTING","h->b",ped) or
-        input.pad_is_down("LT") or input.pad_is_down("RT") or input.is_down(2) or input.is_down(1) or
-        (not nearTrunk and (native("ENTITY::GET_ENTITY_SPEED","h->f32",ped) or 99)>.65) then
+        input.pad_is_down("LT") or input.pad_is_down("RT") or input.is_down(2) or input.is_down(1) then
+        panel,help,padHold,autoTrunk=0,"",0,false;padLatch=chord;return
+    end
+    local speed=if nearTrunk then 0 else native("ENTITY::GET_ENTITY_SPEED","h->f32",ped) or 99
+    -- Walking keeps the menu open. On an AZERTY keyboard Z walks: held down while moving, it is no request.
+    if speed>WALK or (speed>STILL and input.is_down(0x5A) and clock-zAt>.35) then
+        if speed>WALK and (z or (chord and not padLatch)) then notify(tr"Deja de correr para abrir la mochila") end
         panel,help,padHold,autoTrunk=0,"",0,false;padLatch=chord;return
     end
     if chord and not padLatch then padHold+=math.min(dt,.1) end
@@ -959,7 +971,7 @@ local function buttons(ped,dt)
         return
     end
     if z or repeatedChord then
-        panel,pad,armed,padLatch=clock+4,not z,false,chord
+        panel,pad,armed,padLatch=clock+6,not z,false,chord
     end
     if panel<=clock then help="";return end
     suppress()
@@ -983,6 +995,12 @@ local function buttons(ped,dt)
     if count==0 and not chord and not rb and not input.is_down(0x5A) then armed=true;return end
     if count>1 or rb or chord then armed=false;return end
     if armed and choice then
+        -- Taking it off, putting it down and wearing it need both feet still.
+        if speed>STILL and choice~=3 and state~="car" and not (choice==2 and state=="back") then
+            armed=false
+            notify(tr"Quédate quieto un momento")
+            return
+        end
         panel,armed,help,release=0,false,"",clock+.25
         if choice==2 and (state=="back" or state=="car") then
             if stop then delivery.stopOrders() end
@@ -1359,4 +1377,4 @@ vise.ui.on_menu(function()
     end)
     keepSettings()
 end)
-log("v0.51 cargada")
+log("v0.6 cargada")

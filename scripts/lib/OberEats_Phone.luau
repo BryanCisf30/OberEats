@@ -77,6 +77,9 @@ local function render(ped,paint)
         held=true
         pcall(vise.gameui.phone.overlay_set,0x4F454154,true,"Ober Eats")
     end
+    local ok=phone.frame(ped,function()paint(canvas,phone.W,phone.H)end)
+    -- The phone keeps its keys unless our screen is really on it.
+    if not ok then release();return false end
     for _,id in controls do
         pcall(vise.native.call,"PAD::DISABLE_CONTROL_ACTION","i32,u32,b->",0,id,true)
     end
@@ -86,9 +89,7 @@ local function render(ped,paint)
             pcall(vise.native.call,"PAD::DISABLE_CONTROL_ACTION","i32,u32,b->",0,id,true)
         end
     end
-    local ok=phone.frame(ped,function()paint(canvas,phone.W,phone.H)end)
-    if not ok then release() end
-    return ok
+    return true
 end
 -- Tequila Native: VISE may not see the launch of our tile (see OberEats_Tile). Shortcut: O, or LB + Y.
 local tile,clock,chordHeld=nil,0,false
@@ -106,6 +107,27 @@ local function launch(dt,id,open,showing,log)
     chordHeld=both
     if chord and not showing then return "atajo" end
     return asked
+end
+-- VISE sees the launches on this port: no need to guess them.
+function M.reported()if tile then tile.reported=true end end
+-- W, A, S, D and the left stick, for the ports where the phone moves with them. One step per press.
+local KEYS={{"W","up"},{"S","down"},{"A","left"},{"D","right"}}
+local pushed=false
+function M.direction()
+    local input=vise.input
+    local way
+    for _,k in KEYS do
+        if input.just_pressed(k[1]) then way=way or k[2] end
+    end
+    local x,y=0,0
+    if input.pad_axis then x,y=input.pad_axis("LX") or 0,input.pad_axis("LY") or 0 end
+    local far=math.max(math.abs(x),math.abs(y))
+    if far<.35 then pushed=false
+    elseif far>.6 and not pushed then
+        pushed=true
+        way=way or (if math.abs(x)>math.abs(y) then (if x>0 then "right" else "left") else (if y>0 then "up" else "down"))
+    end
+    return way
 end
 M.render,M.release,M.launch=render,release,launch
 return M

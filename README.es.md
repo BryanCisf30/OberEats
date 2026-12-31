@@ -1,11 +1,11 @@
-# Ober Eats (beta)
+# Ober Eats
 
 Trabaja como repartidor de comida en GTA VI: una app en el celular, pedidos de locales reales, una mochila térmica y clientes
 que contestan. Mod en Luau para [VISE](https://github.com/letilav0/VISE). **[Read in English](README.md)**
 
 ![La app: inicio, metas del día y un pedido](docs/app.png)
 
-> **Es una beta.** Se ha jugado en Tequila, y versiones anteriores en VODKA. Debería funcionar en otros ports con VISE, pero
+> Se ha jugado en Tequila, y versiones anteriores en VODKA. Debería funcionar en otros ports con VISE, pero
 > todavía nadie lo ha confirmado. Haz una copia de tu partida antes y [cuéntanos](../../issues) lo que encuentres.
 
 | Recoger | Elegir un pedido | Entregar |
@@ -140,9 +140,12 @@ A mano: borra `scripts/OberEats_*`, `scripts/OberEats-*`, `scripts/lib/OberEats_
 | --- | --- | --- | --- |
 | Recoger o entregar un pedido | F | Y | Triángulo |
 | Guardar el pedido en la mochila o sacarlo | K | RB + X | R1 + Cuadrado |
-| Menú de la mochila | Z | RB + Abajo | R1 + Abajo |
-| Guardar o sacar la mochila del maletero | P | RB + Abajo | R1 + Abajo |
+| Menú de la mochila | Z | Mantén RB + Abajo | Mantén R1 + Abajo |
+| Guardar o sacar la mochila del maletero | P | Mantén RB + Abajo | Mantén R1 + Abajo |
 | Abrir la app con el celular en la mano | O | LB + Y | L1 + Triángulo |
+
+El menú de la mochila se abre quieto o caminando, no corriendo. Después pulsa G / X / Cuadrado para quitarte la mochila o
+dejarla, E / A / Cruz para ponértela, o R / Y / Triángulo para ver qué llevas. Quédate quieto para quitártela o ponértela.
 
 ## Problemas conocidos
 

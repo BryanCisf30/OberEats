@@ -1111,8 +1111,15 @@ function M.start(h)
         if not press and seconds<nextAccess then return end
         nextAccess=seconds+.16
         transferText=nil
-        if not h.carrying() and not (h.access and h.access()) then return end
-        if not loose() and (h.carrying() or distance(h.coords(ped) or PICK,DROP)>90) then return end
+        -- A press that can do nothing says why.
+        if not h.carrying() and not (h.access and h.access()) then
+            if press then h.notify(tr"Acércate a la mochila para guardar o sacar el pedido") end
+            return
+        end
+        if not loose() and (h.carrying() or distance(h.coords(ped) or PICK,DROP)>90) then
+            if press then h.notify(if h.carrying() then tr"El pedido va en la mochila. Entrégalo en la puerta del cliente" else tr"Podrás sacar el pedido cerca del cliente") end
+            return
+        end
         local button="["..keys().parcel.."]"
         local action=if loose() then tr"Guardar pedido en la mochila" else tr"Sacar pedido de la mochila"
         local storage=if h.inTrunk() then tr" · Maletero abierto" else ""
@@ -1292,6 +1299,7 @@ function M.start(h)
             -- The phone's home stays under our screen: a press there launches the tile again, and that is no new opening.
             if ok and not app.visible and (launch==true or (type(launch)=="number" and launch>0)) then
                 h.log("Ober Eats abierta desde su casilla")
+                if surface.reported then surface.reported() end
                 asked=asked or "vise"
             end
             if asked then
@@ -1318,6 +1326,12 @@ function M.start(h)
                         if back then input="back";app.visible=false
                         elseif space or shift then input="accept";app:activate_selected()
                         elseif right then input="right";app:adjust_selected(1) end
+                    end
+                    local way=if surface.direction then surface.direction() else nil
+                    if not input and way then
+                        input=way
+                        if way=="up" or way=="down" then app:move_selection(if way=="up" then -1 else 1)
+                        else app:adjust_selected(if way=="left" then -1 else 1) end
                     end
                     if input then h.log("App: "..input.." en "..from) end
                     if input=="back" and page~="home" and phoneOpen() then

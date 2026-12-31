@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6
+
+The version after 0.51.0-beta.2. From here on the numbers are shorter: 0.6 is newer than 0.51.
+
+- Phone: the app no longer opens by itself when you only move past its icon, which left the phone without its keys. It needs an accept press.
+- Phone: the phone keeps its keys if the app cannot be drawn on it.
+- Phone: the left stick and W, A, S, D also move inside the app.
+- Backpack: the menu (Z, or hold RB + Down) also opens while you walk, and stays open longer.
+- Backpack: when a key can do nothing, a message says why: running, backpack on the ground, or too far from the customer.
+- AZERTY keyboards: walking with Z no longer leaves the backpack menu open.
+- These changes have been tested in simulation, not yet in the game.
+
 ## 0.51.0-beta.2
 
 - The installer finds the GTA VI ports on your computer and lets you choose where to install.

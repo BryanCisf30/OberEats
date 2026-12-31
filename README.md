@@ -1,11 +1,11 @@
-# Ober Eats (beta)
+# Ober Eats
 
 Work as a food courier in GTA VI: a phone app, orders from real shops, a thermal backpack, customers who talk back.
 A Luau mod for [VISE](https://github.com/letilav0/VISE). **[Leer en español](README.es.md)**
 
 ![The app: home, daily goals and an order](docs/app.png)
 
-> **This is a beta.** It has been played on Tequila, and earlier versions on VODKA. Other ports that run VISE should work, but
+> It has been played on Tequila, and earlier versions on VODKA. Other ports that run VISE should work, but
 > nobody has confirmed it yet. Back up your save first, and please [report](../../issues) what you find.
 
 | Pick up | Choose an order | Deliver |
@@ -139,9 +139,12 @@ By hand: delete `scripts/OberEats_*`, `scripts/OberEats-*`, `scripts/lib/OberEat
 | --- | --- | --- | --- |
 | Pick up or hand over an order | F | Y | Triangle |
 | Put the order in the backpack or take it out | K | RB + X | R1 + Square |
-| Backpack menu | Z | RB + Down | R1 + Down |
-| Store or take the backpack at the trunk | P | RB + Down | R1 + Down |
+| Backpack menu | Z | Hold RB + Down | Hold R1 + Down |
+| Store or take the backpack at the trunk | P | Hold RB + Down | Hold R1 + Down |
 | Open the app with the phone out | O | LB + Y | L1 + Triangle |
+
+The backpack menu opens standing or walking, not running. Then press G / X / Square to take the backpack off or put it down,
+E / A / Cross to put it on, or R / Y / Triangle to see what is inside. Stand still to take it off or put it on.
 
 ## Known issues
 
