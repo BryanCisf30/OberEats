@@ -119,13 +119,18 @@ A PC port of GTA VI that runs **VISE 1.2.0 or newer** ([download](https://github
 
 1. Close the game.
 2. Download `OberEats-<version>.zip` from the [releases](../../releases) and unzip it.
-3. Run `Install.bat` and choose the folder of your port, the one with its `.exe` and VISE's `scripts` folder.
+3. Run `Install.bat`. It finds the ports on your computer and lets you choose one. If yours is not on the list, choose its folder yourself.
+
+If the port is open, the installer tells you: close it and try again, or let the installer close it.
 
 By hand, or on Linux: copy the `scripts` and `mods` folders into the port's folder and merge them.
 
 Start the game, open the phone and choose **Ober Eats**. The backpack costs $35 in cash, once.
 
-**Uninstall:** delete `scripts/OberEats_*`, `scripts/OberEats-*`, `scripts/lib/OberEats_*`, `scripts/media/oe_cast`,
+**Uninstall:** run `Uninstall.bat` and choose the port. It takes out only the files of Ober Eats. Your save, with your progress in it, and your
+settings stay. Files that are not in the package, such as another version, are kept in an `OberEats-backup-…` folder.
+
+By hand: delete `scripts/OberEats_*`, `scripts/OberEats-*`, `scripts/lib/OberEats_*`, `scripts/media/oe_cast`,
 `scripts/media/oe_paid.wav`, `scripts/media/oe_od_*`, `scripts/media/ober_eats_icon.png`, `mods/stream/addon/ober_eats_*` and `mods/textures/OberEats`.
 
 ## Controls

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.51.0-beta.2
+
+- The installer finds the GTA VI ports on your computer and lets you choose where to install.
+- If the port is open, you can close it and try again, or let the installer close it.
+- New `Uninstall.bat`. It keeps your save and your settings.
+- The installer is in English.
+- The mod itself is the same as in beta.1.
+
 ## 0.51.0-beta.1
 
 - 330 pickup points and over 1,000 destinations, with new kinds of food: seafood, Asian, pasta, ice cream, juice, fruit and drinks.

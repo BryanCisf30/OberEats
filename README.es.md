@@ -120,13 +120,18 @@ Un port de GTA VI para PC con **VISE 1.2.0 o más nuevo** ([descargar](https://g
 
 1. Cierra el juego.
 2. Descarga `OberEats-<versión>.zip` desde [releases](../../releases) y descomprímelo.
-3. Ejecuta `Install.bat` y elige la carpeta de tu port, donde están su `.exe` y la carpeta `scripts` de VISE.
+3. Ejecuta `Install.bat`. Encuentra los ports de tu equipo y te deja elegir uno. Si el tuyo no sale en la lista, elige tú la carpeta.
+
+Si el port está abierto, el instalador te avisa: ciérralo y vuelve a intentar, o deja que lo cierre el instalador.
 
 A mano, o en Linux: copia las carpetas `scripts` y `mods` dentro de la carpeta del port y combínalas.
 
 Abre el juego, saca el celular y elige **Ober Eats**. La mochila cuesta $35 en efectivo, una sola vez.
 
-**Desinstalar:** borra `scripts/OberEats_*`, `scripts/OberEats-*`, `scripts/lib/OberEats_*`, `scripts/media/oe_cast`,
+**Desinstalar:** ejecuta `Uninstall.bat` y elige el port. Quita solo los archivos de Ober Eats. Se quedan tu partida, con tu progreso, y tus
+ajustes. Lo que no venga en el paquete, como otra versión, se guarda en una carpeta `OberEats-backup-…`.
+
+A mano: borra `scripts/OberEats_*`, `scripts/OberEats-*`, `scripts/lib/OberEats_*`, `scripts/media/oe_cast`,
 `scripts/media/oe_paid.wav`, `scripts/media/oe_od_*`, `scripts/media/ober_eats_icon.png`, `mods/stream/addon/ober_eats_*` y `mods/textures/OberEats`.
 
 ## Controles
