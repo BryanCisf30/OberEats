@@ -57,9 +57,8 @@ VISE's own libraries (`body_prop`, `game_ui`, `phone_app`, `vise_helpers`) come 
 
 - **Screenshots** (`docs/screenshots/`): taken in the game by BryanCisf. The game shown in them belongs to Rockstar Games.
 
-## Trademarks / Marcas
+## About / Acerca de
 
-Ober Eats is a free fan-made parody. It is not affiliated with, endorsed by or connected to Uber Technologies, Rockstar Games
-or Take-Two Interactive. No game copy or runner is included.
+Ober Eats is a free fan-made parody. No game copy or runner is included.
 
-Ober Eats es una parodia gratuita hecha por fans. No tiene relación con Uber Technologies, Rockstar Games ni Take-Two Interactive.
+Ober Eats es una parodia gratuita hecha por fans. No incluye copias del juego ni programas para ejecutarlo.
